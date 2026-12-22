@@ -111,6 +111,20 @@ check("CSP で通信先を自分だけにしている", /connect-src 'self'/.tes
 check("Math.random は練習・とことんの種だけ（今日の5問・上級は日付の乱数。gen.js には無い）", (html.match(/Math\.random/g) || []).length === 2 && !/Math\.random/.test(gen));
 check("乱数は sort の比較の中で引かない（ブラウザで引く回数が変わる）", !/\.sort\(\s*\([^)]*\)\s*=>[^\n;]*\b(R|rng|rand|Math\.random)\s*\(/.test(html + gen));
 check("一行の式の途中にコメント // を足さない（行の残りが消える。rosen-hitofude 2026-11-04）", !/;\s*\/\/[^\n]*;\s*\w/.test(gen.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")));
+{ // 数の選び肢で、正解が大きさの真ん中ばかりにならない（「真ん中を選べば当たる」を作らない。shared-workflows scripts/game-fun.mjs と同じ測り方）
+  const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?/g); return ms && ms.length === 1 ? parseFloat(ms[0]) : NaN; };
+  let n = 0, mid = 0; const worst = [];
+  for (const k of G.KINDS.map((x) => (typeof x === "object" ? x.id : x))) {
+    let kn = 0, km = 0;
+    for (let s = 0; s < 400; s++) {
+      const P = G.make(`${k}|mid${s}`); if (!P || !P.opts || P.opts.length !== 4) continue;
+      const v = P.opts.map(numOf), a = numOf(P.ans); if (v.some(isNaN) || isNaN(a) || new Set(v).size !== 4) continue;
+      const r = [...v].sort((x, y) => x - y).indexOf(a); kn++; if (r === 1 || r === 2) km++;
+    }
+    n += kn; mid += km; if (kn >= 100 && km / kn > 0.75) worst.push(`${k} ${km}/${kn}`);
+  }
+  check("数の選び肢：正解が大きさの真ん中にある割合が、でたらめ（50%）＋25ポイント以内（種類ごと）・＋15ポイント以内（全体）", n >= 2000 && mid / n <= 0.65 && worst.length === 0, `全体 ${mid}/${n}／偏った種類 ${worst.join(",")}`);
+}
 check("硬貨とお札の絵は自前で描いたことを、遊び方と「このゲームについて」に書く", (html.match(/このゲームで描いた/g) || []).length >= 2);
 { const hk = JSON.parse(readFileSync(path.join(root, ".claude/settings.json"), "utf8")).hooks.SessionStart || []; check("クラウドの会話を始めたときも再開したときも準備を回す（SessionStart の matcher に startup と resume）", hk.some((h) => /(^|\|)startup(\||$)/.test(h.matcher) && /(^|\|)resume(\||$)/.test(h.matcher) && JSON.stringify(h.hooks).includes("scripts/setup.sh"))); }
 check("README に出典（公的機関）を並べる", Object.values(G.SRC).every(([, u]) => readFileSync(path.join(root, "README.md"), "utf8").includes(u)));

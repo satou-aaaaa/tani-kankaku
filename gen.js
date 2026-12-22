@@ -16,10 +16,18 @@
   const one = (R, arr) => arr[Math.floor(R() * arr.length)];
   const int = (R, a, b) => a + Math.floor(R() * (b - a + 1));
   // 答えと、まちがい（重ならないものを順に）を合わせて n 個にし、並びを混ぜる
+  // 数の選び肢は、正解より小さいまちがいの個数を 0〜n-1 から等しい確率で決める（上下を同じ数ずつにすると、正解がいつも大きさの真ん中になる）
+  const numOf = (s) => { const m = String(s).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?/g); return m && m.length === 1 ? parseFloat(m[0]) : NaN; };
   function opts(R, ans, wrongs, n = 4) {
     const out = [];
-    for (const w of wrongs) { if (w && w !== ans && !out.includes(w)) out.push(w); if (out.length === n - 1) break; }
-    return shuffle(R, [ans, ...out]);
+    for (const w of wrongs) { if (w && w !== ans && !out.includes(w)) out.push(w); }
+    const a = numOf(ans), v = out.map(numOf);
+    if (!isNaN(a) && out.length >= n - 1 && v.every((x) => !isNaN(x) && x !== a)) {
+      const lo = out.filter((_, i) => v[i] < a), hi = out.filter((_, i) => v[i] > a);
+      const min = Math.max(0, n - 1 - hi.length), max = Math.min(n - 1, lo.length);
+      if (min <= max) { const r = int(R, min, max); return shuffle(R, [ans, ...lo.slice(0, r), ...hi.slice(0, n - 1 - r)]); }
+    }
+    return shuffle(R, [ans, ...out.slice(0, n - 1)]);
   }
 
   // ---- 単位（計量単位令）。[量, 基の単位, 10の何乗] ----
